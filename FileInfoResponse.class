@@ -1,0 +1,43 @@
+package com.zerovault.service;
+
+import com.zerovault.dto.SearchResultResponse;
+import com.zerovault.model.AppUser;
+import com.zerovault.model.StoredFile;
+import com.zerovault.repository.KeywordIndexRepository;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+public class SearchService {
+
+    private final FileStorageService fileStorageService;
+    private final KeywordService keywordService;
+    private final KeywordIndexRepository keywordIndexRepository;
+
+    public SearchService(
+        FileStorageService fileStorageService,
+        KeywordService keywordService,
+        KeywordIndexRepository keywordIndexRepository
+    ) {
+        this.fileStorageService = fileStorageService;
+        this.keywordService = keywordService;
+        this.keywordIndexRepository = keywordIndexRepository;
+    }
+
+    public List<SearchResultResponse> search(String query, String email) {
+        AppUser user = fileStorageService.findUser(email);
+        List<String> keywordHashes = keywordService.hashKeywordsFromText(query);
+
+        if (keywordHashes.isEmpty()) {
+            return List.of();
+        }
+
+        return keywordIndexRepository.findRankedFileIds(user, keywordHashes).stream()
+            .map(row -> {
+                StoredFile file = fileStorageService.getUserFile(row.getFileId(), user);
+                return new SearchResultResponse(fileStorageService.toResponse(file), row.getScore());
+            })
+            .toList();
+    }
+}

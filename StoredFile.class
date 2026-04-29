@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZeroVault</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="sky-art" aria-hidden="true">
+        <span class="sky-sun"></span>
+        <span class="sky-cloud cloud-one"></span>
+        <span class="sky-cloud cloud-two"></span>
+        <span class="sky-cloud cloud-three"></span>
+    </div>
+
+    <main class="app">
+        <section id="authView" class="public-view">
+            <nav class="site-nav">
+                <a class="brand-mark" href="#top" aria-label="ZeroVault home">
+                    <span>ZV</span>
+                    ZeroVault
+                </a>
+                <div class="nav-links">
+                    <a href="#about">About</a>
+                    <a href="#proposal">Proposal</a>
+                    <a href="#security">Security</a>
+                </div>
+            </nav>
+
+            <section id="top" class="auth-shell">
+                <div class="brand-panel">
+                    <div class="security-visual" aria-hidden="true">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                    <p class="eyebrow reveal-item">Secure Storage</p>
+                    <h1 class="reveal-item">ZeroVault</h1>
+                    <p class="reveal-item">A secure encrypted cloud storage and notes application by VaultCoders.</p>
+                    <div class="hero-actions reveal-item">
+                        <a href="#about" class="text-link">Explore project</a>
+                    </div>
+                    <div class="hero-stats reveal-item">
+                        <div>
+                            <strong>AES-GCM</strong>
+                            <span>Encryption</span>
+                        </div>
+                        <div>
+                            <strong>JWT</strong>
+                            <span>Session auth</span>
+                        </div>
+                        <div>
+                            <strong>PBKDF2</strong>
+                            <span>Key derivation</span>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="authForm" class="auth-card">
+                    <p class="eyebrow dark">Account</p>
+                    <h2 id="authTitle">Login</h2>
+                    <label>
+                        Email
+                        <input id="email" type="email" autocomplete="email" required>
+                    </label>
+                    <label>
+                        Password
+                        <input id="password" type="password" autocomplete="current-password" required>
+                    </label>
+                    <button type="submit" id="authSubmit">Login</button>
+                    <button type="button" id="switchMode" class="link-button">Create a new account</button>
+                    <p id="authMessage" class="message"></p>
+                </form>
+            </section>
+
+            <section id="about" class="about-section">
+                <div class="about-copy">
+                    <p class="eyebrow dark">About Us</p>
+                    <h2>A student-built vault with real security ideas.</h2>
+                    <p>
+                        ZeroVault turns a Java PBL concept into a polished secure storage app. It combines authentication,
+                        encrypted file handling, searchable protected indexing, database-backed records, and a friendly web interface.
+                    </p>
+                </div>
+                <div class="vault-preview" aria-label="ZeroVault interface preview">
+                    <div class="preview-sky">
+                        <span></span>
+                        <span></span>
+                    </div>
+                    <div class="preview-top">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                    <div class="preview-body">
+                        <div class="preview-lock">ZV</div>
+                        <div>
+                            <strong>encrypted-notes.txt</strong>
+                            <p>Stored with unique salt and IV</p>
+                        </div>
+                    </div>
+                    <div class="preview-lines">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                </div>
+            </section>
+
+            <section id="proposal" class="proposal-section">
+                <div class="proposal-copy">
+                    <p class="eyebrow dark">From The Proposal</p>
+                    <h2>Built around four clear modules.</h2>
+                    <p>
+                        The project keeps the original PBL architecture: authentication, encryption, storage,
+                        and search. The upgraded version presents those modules through a cleaner REST API and a more usable dashboard.
+                    </p>
+                </div>
+                <div class="module-timeline">
+                    <article>
+                        <span>01</span>
+                        <strong>Authentication</strong>
+                        <p>Secure registration and login using hashed credentials.</p>
+                    </article>
+                    <article>
+                        <span>02</span>
+                        <strong>Encryption</strong>
+                        <p>AES-GCM encryption with unique IV and salt per file.</p>
+                    </article>
+                    <article>
+                        <span>03</span>
+                        <strong>Storage</strong>
+                        <p>Upload, download, delete, and persistent metadata records.</p>
+                    </article>
+                    <article>
+                        <span>04</span>
+                        <strong>Search</strong>
+                        <p>Keyword indexing for finding files without storing plain keywords.</p>
+                    </article>
+                </div>
+            </section>
+
+            <section id="security" class="security-band">
+                <div>
+                    <p class="eyebrow">Project Flow</p>
+                    <h2>Login. Encrypt. Store. Search safely.</h2>
+                </div>
+                <div class="feature-grid">
+                    <article class="feature-card">
+                        <span class="feature-icon">01</span>
+                        <h3>Encrypted Files</h3>
+                        <p>AES-GCM keeps stored files protected before they are saved.</p>
+                    </article>
+                    <article class="feature-card">
+                        <span class="feature-icon">02</span>
+                        <h3>Secure Login</h3>
+                        <p>BCrypt password hashing and JWT authentication keep accounts safer.</p>
+                    </article>
+                    <article class="feature-card">
+                        <span class="feature-icon">03</span>
+                        <h3>Safe Search</h3>
+                        <p>Keywords are indexed using protected hashes instead of plain text.</p>
+                    </article>
+                </div>
+            </section>
+        </section>
+
+        <section id="dashboardView" class="dashboard hidden">
+            <header class="topbar">
+                <div class="topbar-scan" aria-hidden="true"></div>
+                <div>
+                    <p class="eyebrow">ZeroVault</p>
+                    <h1><span class="cloud-title">Your secure workspace</span></h1>
+                    <p class="topbar-copy">Manage encrypted uploads, downloads, and search from one clean workspace.</p>
+                </div>
+                <button id="logoutButton" class="secondary-button">Logout</button>
+            </header>
+
+            <section class="status-strip">
+                <div>
+                    <strong id="totalFiles">0</strong>
+                    <span>Total files</span>
+                </div>
+                <div>
+                    <strong id="totalStorage">0 B</strong>
+                    <span>Encrypted storage</span>
+                </div>
+                <div>
+                    <strong id="lastUpload">None</strong>
+                    <span>Last upload</span>
+                </div>
+            </section>
+
+            <section class="workspace-grid">
+                <aside class="workspace-side">
+                    <p class="eyebrow dark">Vault Menu</p>
+                    <a href="#uploadForm">Upload</a>
+                    <a href="#searchForm">Search</a>
+                    <a href="#fileTableBody">Files</a>
+                </aside>
+
+                <div class="workspace-main">
+                    <form id="uploadForm" class="upload-zone">
+                        <div>
+                            <p class="eyebrow dark">Encrypted Upload</p>
+                            <h2>Drop a file into your vault</h2>
+                            <p>Files are encrypted before storage. Text files can also be searched by content.</p>
+                        </div>
+                        <label class="file-picker">
+                            <input id="fileInput" type="file" required>
+                            <span>Choose File</span>
+                        </label>
+                        <button type="submit">Encrypt and Upload</button>
+                        <p class="drop-hint">Drag a file here or choose one manually.</p>
+                        <p id="uploadMessage" class="message"></p>
+                    </form>
+
+                    <form id="searchForm" class="search-command">
+                        <input id="searchInput" type="search" placeholder="Search your encrypted vault">
+                        <button type="submit">Search</button>
+                    </form>
+
+                    <div class="file-section">
+                        <div class="section-title">
+                            <div>
+                                <p class="eyebrow dark">Vault Files</p>
+                                <h2 id="listTitle">Your Files</h2>
+                            </div>
+                            <button id="refreshButton" class="secondary-button">Refresh</button>
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Size</th>
+                                        <th>Uploaded</th>
+                                        <th>Score</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fileTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>

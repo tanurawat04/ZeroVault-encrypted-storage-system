@@ -1,0 +1,313 @@
+const authView = document.getElementById("authView");
+const dashboardView = document.getElementById("dashboardView");
+const authForm = document.getElementById("authForm");
+const authTitle = document.getElementById("authTitle");
+const authSubmit = document.getElementById("authSubmit");
+const authMessage = document.getElementById("authMessage");
+const switchMode = document.getElementById("switchMode");
+const uploadForm = document.getElementById("uploadForm");
+const uploadMessage = document.getElementById("uploadMessage");
+const fileTableBody = document.getElementById("fileTableBody");
+const searchForm = document.getElementById("searchForm");
+const listTitle = document.getElementById("listTitle");
+const totalFiles = document.getElementById("totalFiles");
+const totalStorage = document.getElementById("totalStorage");
+const lastUpload = document.getElementById("lastUpload");
+const fileInput = document.getElementById("fileInput");
+const filePickerText = document.querySelector(".file-picker span");
+
+let isRegisterMode = false;
+const API_BASE = window.location.origin === "http://localhost:8080" ||
+    window.location.origin === "http://127.0.0.1:8080"
+    ? ""
+    : "http://localhost:8080";
+
+function getToken() {
+    return localStorage.getItem("zerovaultToken");
+}
+
+function setMessage(element, text, type) {
+    element.textContent = text;
+    element.className = type ? `message ${type}` : "message";
+}
+
+function showDashboard() {
+    authView.classList.add("hidden");
+    dashboardView.classList.remove("hidden");
+    loadFiles();
+}
+
+function showAuth() {
+    dashboardView.classList.add("hidden");
+    authView.classList.remove("hidden");
+}
+
+async function apiFetch(url, options = {}) {
+    const headers = options.headers || {};
+    const token = getToken();
+
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE}${url}`, { ...options, headers });
+
+    if (!response.ok) {
+        let message = "Request failed";
+        try {
+            const error = await response.json();
+            message = error.message || message;
+        } catch {
+            message = response.statusText || message;
+        }
+        throw new Error(message);
+    }
+
+    return response;
+}
+
+authForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setMessage(authMessage, "Please wait...");
+
+    const endpoint = isRegisterMode ? "/api/auth/register" : "/api/auth/login";
+    const body = {
+        email: document.getElementById("email").value,
+        password: document.getElementById("password").value
+    };
+
+    try {
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        });
+
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.message || "Authentication failed");
+        }
+
+        const data = await response.json();
+        localStorage.setItem("zerovaultToken", data.token);
+        localStorage.setItem("zerovaultEmail", data.email);
+        setMessage(authMessage, "");
+        showDashboard();
+    } catch (error) {
+        setMessage(authMessage, friendlyNetworkMessage(error), "error");
+    }
+});
+
+switchMode.addEventListener("click", () => {
+    isRegisterMode = !isRegisterMode;
+    authTitle.textContent = isRegisterMode ? "Create Account" : "Login";
+    authSubmit.textContent = isRegisterMode ? "Register" : "Login";
+    switchMode.textContent = isRegisterMode ? "Already have an account?" : "Create a new account";
+    setMessage(authMessage, "");
+});
+
+uploadForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (!fileInput.files.length) {
+        setMessage(uploadMessage, "Choose a file first", "error");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    try {
+        setMessage(uploadMessage, "Encrypting and uploading...");
+        const response = await apiFetch("/api/files/upload", {
+            method: "POST",
+            body: formData
+        });
+        const uploadedFile = await response.json();
+        fileInput.value = "";
+        filePickerText.textContent = "Choose File";
+        setMessage(uploadMessage, `Uploaded securely as ${uploadedFile.originalName}`, "success");
+        loadFiles();
+    } catch (error) {
+        setMessage(uploadMessage, friendlyNetworkMessage(error), "error");
+    }
+});
+
+fileInput.addEventListener("change", () => {
+    updateSelectedFileName();
+});
+
+["dragenter", "dragover"].forEach(eventName => {
+    uploadForm.addEventListener(eventName, event => {
+        event.preventDefault();
+        uploadForm.classList.add("drag-over");
+        setMessage(uploadMessage, "Release to select this file");
+    });
+});
+
+["dragleave", "drop"].forEach(eventName => {
+    uploadForm.addEventListener(eventName, event => {
+        event.preventDefault();
+        uploadForm.classList.remove("drag-over");
+    });
+});
+
+uploadForm.addEventListener("drop", event => {
+    const files = event.dataTransfer.files;
+
+    if (!files.length) {
+        setMessage(uploadMessage, "No file found in drop", "error");
+        return;
+    }
+
+    fileInput.files = files;
+    updateSelectedFileName();
+    setMessage(uploadMessage, "File selected. Click Encrypt and Upload.", "success");
+});
+
+searchForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const query = document.getElementById("searchInput").value.trim();
+    if (!query) {
+        loadFiles();
+        return;
+    }
+
+    try {
+        const response = await apiFetch(`/api/search?query=${encodeURIComponent(query)}`);
+        const results = await response.json();
+        listTitle.textContent = "Search Results";
+        renderRows(results.map(result => ({ ...result.file, score: result.score })));
+    } catch (error) {
+        alert(error.message);
+    }
+});
+
+document.getElementById("refreshButton").addEventListener("click", loadFiles);
+
+document.getElementById("logoutButton").addEventListener("click", () => {
+    localStorage.removeItem("zerovaultToken");
+    localStorage.removeItem("zerovaultEmail");
+    showAuth();
+});
+
+async function loadFiles() {
+    try {
+        const response = await apiFetch("/api/files");
+        const files = await response.json();
+        listTitle.textContent = "Your Files";
+        updateStats(files);
+        renderRows(files);
+    } catch (error) {
+        if (error.message.includes("Unauthorized")) {
+            showAuth();
+        } else {
+            alert(friendlyNetworkMessage(error));
+        }
+    }
+}
+
+function updateStats(files) {
+    const bytes = files.reduce((sum, file) => sum + file.fileSize, 0);
+    const latest = files[0]?.uploadedAt;
+
+    totalFiles.textContent = files.length;
+    totalStorage.textContent = formatBytes(bytes);
+    lastUpload.textContent = latest ? new Date(latest).toLocaleDateString() : "None";
+}
+
+function updateSelectedFileName() {
+    filePickerText.textContent = fileInput.files.length ? fileInput.files[0].name : "Choose File";
+}
+
+function renderRows(files) {
+    fileTableBody.innerHTML = "";
+
+    if (!files.length) {
+        fileTableBody.innerHTML = `<tr><td colspan="5">No files found.</td></tr>`;
+        return;
+    }
+
+    files.forEach(file => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+            <td>${escapeHtml(file.originalName)}</td>
+            <td>${formatBytes(file.fileSize)}</td>
+            <td>${new Date(file.uploadedAt).toLocaleString()}</td>
+            <td>${file.score ?? "-"}</td>
+            <td>
+                <div class="action-row">
+                    <button type="button" data-download="${file.id}">Download</button>
+                    <button type="button" class="danger-button" data-delete="${file.id}">Delete</button>
+                </div>
+            </td>
+        `;
+        fileTableBody.appendChild(row);
+    });
+}
+
+fileTableBody.addEventListener("click", async (event) => {
+    const downloadId = event.target.dataset.download;
+    const deleteId = event.target.dataset.delete;
+
+    if (downloadId) {
+        downloadFile(downloadId);
+    }
+
+    if (deleteId && confirm("Delete this file?")) {
+        await apiFetch(`/api/files/${deleteId}`, { method: "DELETE" });
+        loadFiles();
+    }
+});
+
+async function downloadFile(fileId) {
+    try {
+        const response = await apiFetch(`/api/files/download/${fileId}`);
+        const blob = await response.blob();
+        const disposition = response.headers.get("Content-Disposition") || "";
+        const match = disposition.match(/filename="(.+)"/);
+        const fileName = match ? match[1] : "downloaded-file";
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    } catch (error) {
+        alert(friendlyNetworkMessage(error));
+    }
+}
+
+function friendlyNetworkMessage(error) {
+    if (error.message === "Failed to fetch") {
+        return "Cannot reach backend. Start the app with mvn spring-boot:run and open http://localhost:8080";
+    }
+
+    return error.message;
+}
+
+function formatBytes(bytes) {
+    if (bytes < 1024) {
+        return `${bytes} B`;
+    }
+    if (bytes < 1024 * 1024) {
+        return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function escapeHtml(value) {
+    return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+if (getToken()) {
+    showDashboard();
+}

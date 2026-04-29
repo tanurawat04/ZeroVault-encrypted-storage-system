@@ -1,0 +1,208 @@
+package com.zerovault.service;
+
+import com.zerovault.dto.FileInfoResponse;
+import com.zerovault.model.AppUser;
+import com.zerovault.model.KeywordIndex;
+import com.zerovault.model.StoredFile;
+import com.zerovault.repository.AppUserRepository;
+import com.zerovault.repository.KeywordIndexRepository;
+import com.zerovault.repository.StoredFileRepository;
+import jakarta.transaction.Transactional;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+public class FileStorageService {
+
+    private final Path storagePath;
+    private final AppUserRepository userRepository;
+    private final StoredFileRepository fileRepository;
+    private final KeywordIndexRepository keywordIndexRepository;
+    private final EncryptionService encryptionService;
+    private final KeywordService keywordService;
+
+    public FileStorageService(
+        @Value("${zerovault.storage-path}") String storagePath,
+        AppUserRepository userRepository,
+        StoredFileRepository fileRepository,
+        KeywordIndexRepository keywordIndexRepository,
+        EncryptionService encryptionService,
+        KeywordService keywordService
+    ) {
+        this.storagePath = Path.of(storagePath);
+        this.userRepository = userRepository;
+        this.fileRepository = fileRepository;
+        this.keywordIndexRepository = keywordIndexRepository;
+        this.encryptionService = encryptionService;
+        this.keywordService = keywordService;
+    }
+
+    @Transactional
+    public FileInfoResponse upload(MultipartFile file, String email) {
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("File cannot be empty");
+        }
+
+        AppUser user = findUser(email);
+
+        try {
+            Files.createDirectories(storagePath);
+
+            byte[] plainData = file.getBytes();
+            EncryptionResult result = encryptionService.encrypt(plainData, user.getId());
+            String storageName = UUID.randomUUID() + ".zv";
+            Files.write(storagePath.resolve(storageName), result.cipherText());
+            String displayName = makeUniqueDisplayName(user, cleanFileName(file.getOriginalFilename()));
+
+            StoredFile storedFile = new StoredFile();
+            storedFile.setUser(user);
+            storedFile.setOriginalName(displayName);
+            storedFile.setStorageName(storageName);
+            storedFile.setContentType(file.getContentType());
+            storedFile.setFileSize(file.getSize());
+            storedFile.setSalt(result.salt());
+            storedFile.setIv(result.iv());
+
+            StoredFile savedFile = fileRepository.save(storedFile);
+            saveSearchIndex(savedFile, user, plainData);
+
+            return toResponse(savedFile);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not store file", ex);
+        }
+    }
+
+    public List<FileInfoResponse> listFiles(String email) {
+        AppUser user = findUser(email);
+        return fileRepository.findByUserOrderByUploadedAtDesc(user).stream()
+            .map(this::toResponse)
+            .toList();
+    }
+
+    public DownloadedFile download(Long fileId, String email) {
+        AppUser user = findUser(email);
+        StoredFile storedFile = findUserFile(fileId, user);
+
+        try {
+            byte[] cipherData = Files.readAllBytes(storagePath.resolve(storedFile.getStorageName()));
+            byte[] plainData = encryptionService.decrypt(cipherData, storedFile.getSalt(), storedFile.getIv(), user.getId());
+            return new DownloadedFile(storedFile.getOriginalName(), storedFile.getContentType(), plainData);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not read file", ex);
+        }
+    }
+
+    @Transactional
+    public void delete(Long fileId, String email) {
+        AppUser user = findUser(email);
+        StoredFile storedFile = findUserFile(fileId, user);
+
+        keywordIndexRepository.deleteByFile(storedFile);
+        fileRepository.delete(storedFile);
+
+        try {
+            Files.deleteIfExists(storagePath.resolve(storedFile.getStorageName()));
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not delete encrypted file", ex);
+        }
+    }
+
+    public StoredFile getUserFile(Long fileId, AppUser user) {
+        return findUserFile(fileId, user);
+    }
+
+    public AppUser findUser(String email) {
+        return userRepository.findByEmail(email)
+            .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    }
+
+    public FileInfoResponse toResponse(StoredFile file) {
+        return new FileInfoResponse(
+            file.getId(),
+            file.getOriginalName(),
+            file.getContentType(),
+            file.getFileSize(),
+            file.getUploadedAt()
+        );
+    }
+
+    private void saveSearchIndex(StoredFile file, AppUser user, byte[] plainData) {
+        String searchableText = buildSearchableText(file, plainData);
+        Map<String, Long> keywordFrequency = keywordService.extractKeywordFrequency(searchableText);
+
+        List<KeywordIndex> indexRows = keywordFrequency.entrySet().stream()
+            .map(entry -> {
+                KeywordIndex index = new KeywordIndex();
+                index.setUser(user);
+                index.setFile(file);
+                index.setKeywordHash(keywordService.hashKeyword(entry.getKey()));
+                index.setFrequency(entry.getValue().intValue());
+                return index;
+            })
+            .toList();
+
+        keywordIndexRepository.saveAll(indexRows);
+    }
+
+    private String buildSearchableText(StoredFile file, byte[] plainData) {
+        String fileName = file.getOriginalName();
+
+        if (isTextFile(file)) {
+            String fileContent = new String(plainData, StandardCharsets.UTF_8);
+            return fileName + " " + fileContent;
+        }
+
+        return fileName;
+    }
+
+    private boolean isTextFile(StoredFile file) {
+        return file.getContentType() != null && file.getContentType().startsWith("text/");
+    }
+
+    private StoredFile findUserFile(Long fileId, AppUser user) {
+        return fileRepository.findByIdAndUser(fileId, user)
+            .orElseThrow(() -> new IllegalArgumentException("File not found"));
+    }
+
+    private String cleanFileName(String originalName) {
+        if (originalName == null || originalName.isBlank()) {
+            return "uploaded-file";
+        }
+
+        return Path.of(originalName).getFileName().toString();
+    }
+
+    private String makeUniqueDisplayName(AppUser user, String fileName) {
+        if (!fileRepository.existsByUserAndOriginalName(user, fileName)) {
+            return fileName;
+        }
+
+        String baseName = fileName;
+        String extension = "";
+        int dotIndex = fileName.lastIndexOf('.');
+
+        if (dotIndex > 0) {
+            baseName = fileName.substring(0, dotIndex);
+            extension = fileName.substring(dotIndex);
+        }
+
+        int copyNumber = 2;
+        String candidate = baseName + " (" + copyNumber + ")" + extension;
+
+        while (fileRepository.existsByUserAndOriginalName(user, candidate)) {
+            copyNumber++;
+            candidate = baseName + " (" + copyNumber + ")" + extension;
+        }
+
+        return candidate;
+    }
+}

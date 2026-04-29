@@ -1,0 +1,4 @@
+package com.zerovault.service;
+
+public record EncryptionResult(byte[] cipherText, byte[] salt, byte[] iv) {
+}

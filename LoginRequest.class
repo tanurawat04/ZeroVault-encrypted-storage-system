@@ -1,0 +1,12 @@
+package com.zerovault;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class ZeroVaultApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ZeroVaultApplication.class, args);
+    }
+}
